@@ -8,6 +8,9 @@ using CairoMakie
 esri_poly = getpolygon(PolygonData(ESRI, Places))
 qc = esri_poly["Place name"=>"Quebec"]
 
+# Get a bbox for QC
+bbox = (left = -80., right=-50., bottom=44., top=63.)
+
 # On prend les layers
 layers = SDMLayer{Float32}[SDMLayer(raw_sdm; bandnumber=1, bbox...) for raw_sdm in readdir("data/sdm", join=true)]
 
@@ -21,8 +24,23 @@ sdms = Dict(zip(species, layers))
 Sc(p; b=1.0) = one(p) - (one(p) - p)^b
 Si(p; b=1.0) = ((((p - 0.5)^2.0) - 0.25) / (-0.25))^b
 
+# Visualiser le score
+probas = LinRange(0.0, 1.0, 500)
+begin
+    f = Figure()
+    ax = Axis(f[1,1])
+    lines!(ax, probas, Sc.(probas; b=0.1))
+    lines!(ax, probas, Sc.(probas; b=1.0))
+    lines!(ax, probas, Sc.(probas; b=10.0))
+    ax = Axis(f[1,2])
+    lines!(ax, probas, Si.(probas; b=0.1))
+    lines!(ax, probas, Si.(probas; b=1.0))
+    lines!(ax, probas, Si.(probas; b=10.0))
+    f
+end
+
 # Load the network
-interactions = CSV.File("data/canadian_thresholded.csv")
+interactions = CSV.File("data/canadian_thresholded_reconciled.csv")
 #interactions = filter(x -> startswith(x.from, "Lynx"), interactions)
 
 preys = unique([int.to for int in interactions])
