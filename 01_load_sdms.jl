@@ -8,6 +8,9 @@ using CairoMakie
 esri_poly = getpolygon(PolygonData(ESRI, Places))
 qc = esri_poly["Place name"=>"Quebec"]
 
+# Get a bbox for QC
+bbox = (left = -80., right=-50., bottom=44., top=63.)
+
 # On prend les layers
 layers = SDMLayer{Float32}[SDMLayer(raw_sdm; bandnumber=1, bbox...) for raw_sdm in readdir("data/sdm", join=true)]
 
