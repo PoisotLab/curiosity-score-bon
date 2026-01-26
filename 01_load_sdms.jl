@@ -40,7 +40,7 @@ begin
 end
 
 # Load the network
-interactions = CSV.File("data/canadian_thresholded.csv")
+interactions = CSV.File("data/canadian_thresholded_reconciled.csv")
 #interactions = filter(x -> startswith(x.from, "Lynx"), interactions)
 
 preys = unique([int.to for int in interactions])
