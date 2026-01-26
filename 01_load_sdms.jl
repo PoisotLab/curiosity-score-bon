@@ -24,6 +24,21 @@ sdms = Dict(zip(species, layers))
 Sc(p; b=1.0) = one(p) - (one(p) - p)^b
 Si(p; b=1.0) = ((((p - 0.5)^2.0) - 0.25) / (-0.25))^b
 
+# Visualiser le score
+probas = LinRange(0.0, 1.0, 500)
+begin
+    f = Figure()
+    ax = Axis(f[1,1])
+    lines!(ax, probas, Sc.(probas; b=0.1))
+    lines!(ax, probas, Sc.(probas; b=1.0))
+    lines!(ax, probas, Sc.(probas; b=10.0))
+    ax = Axis(f[1,2])
+    lines!(ax, probas, Si.(probas; b=0.1))
+    lines!(ax, probas, Si.(probas; b=1.0))
+    lines!(ax, probas, Si.(probas; b=10.0))
+    f
+end
+
 # Load the network
 interactions = CSV.File("data/canadian_thresholded.csv")
 #interactions = filter(x -> startswith(x.from, "Lynx"), interactions)
