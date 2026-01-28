@@ -1,5 +1,9 @@
 using SpeciesDistributionToolkit
 const SDT = SpeciesDistributionToolkit
+
+using BiodiversityObservationNetworks
+const BON = BiodiversityObservationNetworks
+
 using Statistics
 import CSV
 using CairoMakie
@@ -13,6 +17,7 @@ bbox = (left = -80., right=-50., bottom=44., top=63.)
 
 # On prend les layers
 layers = SDMLayer{Float32}[SDMLayer(raw_sdm; bandnumber=1, bbox...) for raw_sdm in readdir("data/sdm", join=true)]
+[clamp!(layer.grid, 0., 1.) for layer in layers]
 
 # Noms des espèces
 species = replace.(readdir("data/sdm", join=false), ".tif" => "", "_" => " ")
@@ -28,11 +33,11 @@ Si(p; b=1.0) = ((((p - 0.5)^2.0) - 0.25) / (-0.25))^b
 probas = LinRange(0.0, 1.0, 500)
 begin
     f = Figure()
-    ax = Axis(f[1,1])
+    ax = Axis(f[1,1], title="Co-occurrence")
     lines!(ax, probas, Sc.(probas; b=0.1))
     lines!(ax, probas, Sc.(probas; b=1.0))
     lines!(ax, probas, Sc.(probas; b=10.0))
-    ax = Axis(f[1,2])
+    ax = Axis(f[1,2], title="Interaction")
     lines!(ax, probas, Si.(probas; b=0.1))
     lines!(ax, probas, Si.(probas; b=1.0))
     lines!(ax, probas, Si.(probas; b=10.0))
@@ -41,11 +46,10 @@ end
 
 # Load the network
 interactions = CSV.File("data/canadian_thresholded_reconciled.csv")
-#interactions = filter(x -> startswith(x.from, "Lynx"), interactions)
+#interactions = filter(x -> x.to == "Sylvilagus floridanus", interactions)
 
 preys = unique([int.to for int in interactions])
 preds = unique([int.from for int in interactions])
-
 species_pool = unique(vcat(preys, preds))
 
 # Scores
@@ -58,10 +62,10 @@ for prey in preys
         for pred in preds
             if pred in keys(sdms)
                 pair = sdms[prey] * sdms[pred]
-                push!(score_coo, Sc.(pair))
+                push!(score_coo, Sc.(pair; b=0.5))
                 # Get interaction probability
                 int = filter(x -> (x.from == pred) & (x.to == prey), interactions)
-                push!(score_int, isempty(int) ? 0.0 : only(int).score)
+                push!(score_int, isempty(int) ? Si(0.0; b=0.1) : Si(only(int).score; b=0.1))
             end
         end
     end
@@ -70,13 +74,38 @@ end
 # Weighted scores
 score = score_coo .* score_int
 curiosity = sum(score)
+
+
+f = Figure()
+ax1 = Axis(f[1,1], title="Co-occurrence", aspect=DataAspect())
+heatmap!(ax1, sum(score_coo))
+ax2 = Axis(f[1,2], title="Curiosity", aspect=DataAspect())
+heatmap!(ax2, curiosity)
+f
+
 zcurio = (curiosity - mean(curiosity))/std(curiosity)
+
+# Colorbar range
+bar_range(x) = maximum(abs.(quantile(x, [0.05, 0.95]))) .* (-1, 1)
 
 # Figure
 f = Figure()
 ax = Axis(f[1, 1], aspect=DataAspect())
-hm = heatmap!(ax, zcurio, colormap=:broc, colorrange=(-2, 2))
+hm = heatmap!(ax, zcurio, colormap=:roma, colorrange=bar_range(zcurio))
 lines!(ax, qc, color=:black)
 Colorbar(f[1, 2], hm)
 hidespines!(ax)
+f
+
+# BON
+
+sites = BON.sample(BalancedAcceptance(50), curiosity)
+
+f = Figure()
+ax = Axis(f[1, 1], aspect=DataAspect())
+hm = heatmap!(ax, curiosity, colormap=:navia)
+lines!(ax, qc, color=:black)
+Colorbar(f[1, 2], hm)
+hidespines!(ax)
+scatter!(ax, sites.nodes, color=:transparent, strokewidth=2, strokecolor=:white)
 f
